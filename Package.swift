@@ -44,8 +44,8 @@ let package = Package(
   ],
   dependencies: [
     .package(url: "https://github.com/the-swift-collective/imgui", from: "1.92.3"),
-    .package(url: "https://github.com/wabiverse/MetaOpenImageIO.git", from: "1.1.1"),
-    .package(url: "https://github.com/wabiverse/MetaOpenImageIO_Util.git", from: "1.0.2"),
+    .package(url: "https://github.com/wabiverse/MetaOpenImageIO.git", from: "1.1.2"),
+    .package(url: "https://github.com/wabiverse/MetaOpenImageIO_Util.git", from: "1.0.3"),
     .package(url: "https://github.com/wabiverse/MetaMicrosoftSTL.git", from: "1.0.1"),
   ],
   targets: [
