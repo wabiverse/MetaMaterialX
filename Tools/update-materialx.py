@@ -43,6 +43,19 @@ SOURCE = (".cpp", ".c", ".mm", ".m")
 # headers only some platforms can compile, guarded in the umbrella header
 APPLE_ONLY = ("MXGenMsl", "MXRenderMsl", "MXRenderGlslGLCocoaWrappers", "MXRenderHwWindowCocoaWrappers")
 
+# libraries only some platforms can compile, a mac also builds this package for android so the manifest
+# cannot exclude them, android has no metal and none of the x11 or desktop opengl the others draw with
+GUARDS = {
+  "MaterialXRenderMsl": "defined(__APPLE__)",
+  "MaterialXRenderGlsl": "!defined(__ANDROID__)",
+  "MaterialXRenderHw": "!defined(__ANDROID__)",
+}
+
+
+def guard(text, condition):
+  """compiles a whole source to nothing where the condition does not hold"""
+  return f"#if {condition}\n\n" + text.rstrip("\n") + "\n\n#endif\n"
+
 
 def flat_name(path):
   """MaterialXGenGlsl/Nodes/GlslSyntax.h becomes MXGenGlslSyntax.h"""
@@ -118,6 +131,8 @@ def umbrella(headers):
     include = f"#include <{path}>"
     if flat.startswith(APPLE_ONLY):
       include = f"#if defined(__APPLE__)\n{include}\n#endif"
+    elif path.split("/")[0] in GUARDS:
+      include = f"#if {GUARDS[path.split('/')[0]]}\n{include}\n#endif"
     lines.append(include)
   lines += ["", "#endif  // __MATERIALX_H__", ""]
   return "\n".join(lines)
@@ -188,6 +203,15 @@ def main():
     for name in files:
       path = os.path.relpath(os.path.join(folder, name), overlay)
       shutil.copy2(os.path.join(overlay, path), os.path.join(source_root, path))
+
+  for library, condition in GUARDS.items():
+    for folder, _, files in os.walk(os.path.join(source_root, library)):
+      for name in files:
+        if name.endswith(SOURCE):
+          path = os.path.join(folder, name)
+          text = open(path, errors="surrogateescape").read()
+          with open(path, "w", errors="surrogateescape") as f:
+            f.write(guard(text, condition))
 
   for name in ("CHANGELOG.md", "LICENSE", "README.md", "THIRD-PARTY.md", "SECURITY.md",
                "CONTRIBUTING.md", "GOVERNANCE.md"):

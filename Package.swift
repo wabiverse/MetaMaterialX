@@ -5,6 +5,7 @@ var materialxExclude = [
   "source/JsMaterialX",
   "source/MaterialXView",
 ]
+// apple's sources guard themselves too, this manifest only knows the machine building it
 #if !os(macOS) && !os(visionOS) && !os(iOS) && !os(tvOS) && !os(watchOS)
   materialxExclude += [
     "source/MaterialXRenderMsl",

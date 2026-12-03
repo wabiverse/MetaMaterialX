@@ -1,3 +1,5 @@
+#if !defined(__ANDROID__)
+
 //
 // Copyright Contributors to the MaterialX Project
 // SPDX-License-Identifier: Apache-2.0
@@ -95,5 +97,7 @@ SimpleWindow::~SimpleWindow()
 }
 
 MATERIALX_NAMESPACE_END
+
+#endif
 
 #endif

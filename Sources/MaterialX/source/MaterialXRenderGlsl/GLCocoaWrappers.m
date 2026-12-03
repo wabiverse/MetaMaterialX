@@ -1,3 +1,5 @@
+#if !defined(__ANDROID__)
+
 //
 // Copyright Contributors to the MaterialX Project
 // SPDX-License-Identifier: Apache-2.0
@@ -243,3 +245,5 @@ void NSOpenGLInitializeGLLibrary() {}
 #endif /* !TARGET_OS_IPHONE */
 
 #endif /* defined(__APPLE__) */
+
+#endif

@@ -1,3 +1,5 @@
+#if defined(__APPLE__)
+
 //
 // Copyright Contributors to the MaterialX Project
 // SPDX-License-Identifier: Apache-2.0
@@ -189,3 +191,5 @@ ImagePtr MetalFramebuffer::getColorImage(id<MTLCommandQueue> cmdQueue, ImagePtr 
 }
 
 MATERIALX_NAMESPACE_END
+
+#endif

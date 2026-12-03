@@ -1,3 +1,5 @@
+#if defined(__APPLE__)
+
 //
 // Copyright Contributors to the MaterialX Project
 // SPDX-License-Identifier: Apache-2.0
@@ -342,3 +344,5 @@ void MslMaterial::modifyUniform(const std::string& path, ConstValuePtr value, st
 }
 
 MATERIALX_NAMESPACE_END
+
+#endif

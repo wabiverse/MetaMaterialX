@@ -131,25 +131,49 @@
 #include <MaterialXRender/CgltfLoader.h>
 #include <MaterialXRender/Export.h>
 #include <MaterialXRender/GeometryHandler.h>
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/Export.h>
+#endif
 #if defined(__APPLE__)
 #include <MaterialXRenderGlsl/GLCocoaWrappers.h>
 #endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/GLContext.h>
+#endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/GLFramebuffer.h>
+#endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/GLTextureHandler.h>
+#endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/GLUtil.h>
+#endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/GlslMaterial.h>
+#endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/GlslProgram.h>
+#endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/GlslRenderer.h>
+#endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderGlsl/TextureBaker.h>
+#endif
 #include <MaterialXRender/Harmonics.h>
+#if !defined(__ANDROID__)
 #include <MaterialXRenderHw/Export.h>
+#endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderHw/SimpleWindow.h>
+#endif
 #if defined(__APPLE__)
 #include <MaterialXRenderHw/WindowCocoaWrappers.h>
 #endif
+#if !defined(__ANDROID__)
 #include <MaterialXRenderHw/WindowWrapper.h>
+#endif
 #include <MaterialXRender/Image.h>
 #include <MaterialXRender/ImageHandler.h>
 #include <MaterialXRender/LightHandler.h>

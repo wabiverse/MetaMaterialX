@@ -1,3 +1,5 @@
+#if defined(__APPLE__)
+
 //
 // Copyright Contributors to the MaterialX Project
 // SPDX-License-Identifier: Apache-2.0
@@ -13,3 +15,5 @@ TextureBakerMsl::TextureBakerMsl(unsigned int width, unsigned int height, Image:
 }
 
 MATERIALX_NAMESPACE_END
+
+#endif

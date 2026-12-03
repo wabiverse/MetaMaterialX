@@ -1,3 +1,5 @@
+#if !defined(__ANDROID__)
+
 //
 // Copyright Contributors to the MaterialX Project
 // SPDX-License-Identifier: Apache-2.0
@@ -385,3 +387,5 @@ void GlslMaterial::modifyUniform(const std::string& path, ConstValuePtr value, s
 }
 
 MATERIALX_NAMESPACE_END
+
+#endif
