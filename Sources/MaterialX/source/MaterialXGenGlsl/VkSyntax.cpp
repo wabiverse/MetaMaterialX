@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-#include <MaterialX/MXGenGlslVkSyntax.h>
+#include <MaterialXGenGlsl/VkSyntax.h>
 
 MATERIALX_NAMESPACE_BEGIN
 
-VkSyntax::VkSyntax() {}
+VkSyntax::VkSyntax(TypeSystemPtr typeSystem) : GlslSyntax(typeSystem)
+{
+}
 
 MATERIALX_NAMESPACE_END

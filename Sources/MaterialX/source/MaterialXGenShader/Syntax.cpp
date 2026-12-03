@@ -3,12 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-#include <MaterialX/MXGenShaderGenContext.h>
-#include <MaterialX/MXGenShaderGenerator.h>
-#include <MaterialX/MXGenShaderSyntax.h>
-#include <MaterialX/MXGenShaderTypeDesc.h>
+#include <MaterialXGenShader/Syntax.h>
+#include <MaterialXGenShader/TypeDesc.h>
+#include <MaterialXGenShader/Exception.h>
+#include <MaterialXGenShader/GenContext.h>
 
-#include <MaterialX/MXCoreValue.h>
+#include <MaterialXCore/Value.h>
 
 MATERIALX_NAMESPACE_BEGIN
 
@@ -22,357 +22,281 @@ const string Syntax::SINGLE_LINE_COMMENT = "// ";
 const string Syntax::BEGIN_MULTI_LINE_COMMENT = "/* ";
 const string Syntax::END_MULTI_LINE_COMMENT = " */";
 
-const std::unordered_map<char, size_t> Syntax::CHANNELS_MAPPING = {
-    {'r', 0}, {'x', 0}, {'g', 1}, {'y', 1},
-    {'b', 2}, {'z', 2}, {'a', 3}, {'w', 3}};
+const std::unordered_map<char, size_t> Syntax::CHANNELS_MAPPING =
+{
+    { 'r', 0 }, { 'x', 0 },
+    { 'g', 1 }, { 'y', 1 },
+    { 'b', 2 }, { 'z', 2 },
+    { 'a', 3 }, { 'w', 3 }
+};
 
 //
 // Syntax methods
 //
 
-Syntax::Syntax() {}
-
-void Syntax::registerTypeSyntax(const TypeDesc *type, TypeSyntaxPtr syntax) {
-  auto it = _typeSyntaxByType.find(type);
-  if (it != _typeSyntaxByType.end()) {
-    _typeSyntaxes[it->second] = syntax;
-  } else {
-    _typeSyntaxes.push_back(syntax);
-    _typeSyntaxByType[type] = _typeSyntaxes.size() - 1;
-  }
-
-  // Make this type a restricted name
-  registerReservedWords({syntax->getName()});
+Syntax::Syntax(TypeSystemPtr typeSystem) :
+    _typeSystem(typeSystem)
+{
 }
 
-void Syntax::registerReservedWords(const StringSet &names) {
-  _reservedWords.insert(names.begin(), names.end());
+void Syntax::registerTypeSyntax(TypeDesc type, TypeSyntaxPtr syntax)
+{
+    auto it = _typeSyntaxIndexByType.find(type);
+    if (it != _typeSyntaxIndexByType.end())
+    {
+        _typeSyntaxes[it->second] = syntax;
+    }
+    else
+    {
+        _typeSyntaxes.push_back(syntax);
+        _typeSyntaxIndexByType[type] = _typeSyntaxes.size() - 1;
+    }
+
+    // Make this type a restricted name
+    registerReservedWords({ syntax->getName() });
 }
 
-void Syntax::registerInvalidTokens(const StringMap &tokens) {
-  _invalidTokens.insert(tokens.begin(), tokens.end());
+void Syntax::registerReservedWords(const StringSet& names)
+{
+    _reservedWords.insert(names.begin(), names.end());
+}
+
+void Syntax::registerInvalidTokens(const StringMap& tokens)
+{
+    _invalidTokens.insert(tokens.begin(), tokens.end());
 }
 
 /// Returns the type syntax object for a named type.
 /// Throws an exception if a type syntax is not defined for the given type.
-const TypeSyntax &Syntax::getTypeSyntax(const TypeDesc *type) const {
-  auto it = _typeSyntaxByType.find(type);
-  if (it == _typeSyntaxByType.end()) {
-    string typeName = type ? type->getName() : "nullptr";
-    throw ExceptionShaderGenError("No syntax is defined for the given type '" +
-                                  typeName + "'.");
-  }
-  return *_typeSyntaxes[it->second];
-}
-
-const TypeDesc *
-Syntax::getTypeDescription(const TypeSyntaxPtr &typeSyntax) const {
-  auto pos = std::find(_typeSyntaxes.begin(), _typeSyntaxes.end(), typeSyntax);
-  if (pos == _typeSyntaxes.end()) {
-    throw ExceptionShaderGenError("The syntax'" + typeSyntax->getName() +
-                                  "' is not registered.");
-  }
-  const size_t index =
-      static_cast<size_t>(std::distance(_typeSyntaxes.begin(), pos));
-  for (auto item : _typeSyntaxByType) {
-    if (item.second == index) {
-      return item.first;
+const TypeSyntax& Syntax::getTypeSyntax(TypeDesc type) const
+{
+    auto it = _typeSyntaxIndexByType.find(type);
+    if (it == _typeSyntaxIndexByType.end())
+    {
+        throw ExceptionShaderGenError("No syntax is defined for the given type '" + type.getName() + "'.");
     }
-  }
-  return nullptr;
+    return *_typeSyntaxes[it->second];
 }
 
-string Syntax::getValue(const ShaderPort *port, bool uniform) const {
-  const TypeSyntax &syntax = getTypeSyntax(port->getType());
-  return syntax.getValue(port, uniform);
+string Syntax::getValue(const ShaderPort* port, bool uniform) const
+{
+    const TypeSyntax& syntax = getTypeSyntax(port->getType());
+    return syntax.getValue(port, uniform);
 }
 
-string Syntax::getValue(const TypeDesc *type, const Value &value,
-                        bool uniform) const {
-  const TypeSyntax &syntax = getTypeSyntax(type);
-  return syntax.getValue(value, uniform);
+string Syntax::getValue(TypeDesc type, const Value& value, bool uniform) const
+{
+    const TypeSyntax& syntax = getTypeSyntax(type);
+    return syntax.getValue(value, uniform);
 }
 
-const string &Syntax::getDefaultValue(const TypeDesc *type,
-                                      bool uniform) const {
-  const TypeSyntax &syntax = getTypeSyntax(type);
-  return syntax.getDefaultValue(uniform);
+const string& Syntax::getDefaultValue(TypeDesc type, bool uniform) const
+{
+    const TypeSyntax& syntax = getTypeSyntax(type);
+    return syntax.getDefaultValue(uniform);
 }
 
-const string &Syntax::getTypeName(const TypeDesc *type) const {
-  const TypeSyntax &syntax = getTypeSyntax(type);
-  return syntax.getName();
+const string& Syntax::getTypeName(TypeDesc type) const
+{
+    const TypeSyntax& syntax = getTypeSyntax(type);
+    return syntax.getName();
 }
 
-string Syntax::getOutputTypeName(const TypeDesc *type) const {
-  const TypeSyntax &syntax = getTypeSyntax(type);
-  const string &outputModifier = getOutputQualifier();
-  return outputModifier.size() ? outputModifier + " " + syntax.getName()
-                               : syntax.getName();
+string Syntax::getOutputTypeName(TypeDesc type) const
+{
+    const TypeSyntax& syntax = getTypeSyntax(type);
+    const string& outputModifier = getOutputQualifier();
+    return outputModifier.size() ? outputModifier + " " + syntax.getName() : syntax.getName();
 }
 
-const string &Syntax::getTypeAlias(const TypeDesc *type) const {
-  const TypeSyntax &syntax = getTypeSyntax(type);
-  return syntax.getTypeAlias();
+const string& Syntax::getTypeAlias(TypeDesc type) const
+{
+    const TypeSyntax& syntax = getTypeSyntax(type);
+    return syntax.getTypeAlias();
 }
 
-const string &Syntax::getTypeDefinition(const TypeDesc *type) const {
-  const TypeSyntax &syntax = getTypeSyntax(type);
-  return syntax.getTypeDefinition();
+const string& Syntax::getTypeDefinition(TypeDesc type) const
+{
+    const TypeSyntax& syntax = getTypeSyntax(type);
+    return syntax.getTypeDefinition();
 }
 
-string Syntax::getSwizzledVariable(const string &srcName,
-                                   const TypeDesc *srcType,
-                                   const string &channels,
-                                   const TypeDesc *dstType) const {
-  const TypeSyntax &srcSyntax = getTypeSyntax(srcType);
-  const TypeSyntax &dstSyntax = getTypeSyntax(dstType);
+bool Syntax::typeSupported(const TypeDesc*) const
+{
+    return true;
+}
 
-  const StringVec &srcMembers = srcSyntax.getMembers();
-
-  StringVec membersSwizzled;
-
-  for (size_t i = 0; i < channels.size(); ++i) {
-    const char ch = channels[i];
-    if (ch == '0' || ch == '1') {
-      membersSwizzled.push_back(string(1, ch));
-      continue;
+string Syntax::getArrayVariableSuffix(TypeDesc type, const Value& value) const
+{
+    if (type.isArray())
+    {
+        if (value.isA<vector<float>>())
+        {
+            const size_t size = value.asA<vector<float>>().size();
+            return "[" + std::to_string(size) + "]";
+        }
+        else if (value.isA<vector<int>>())
+        {
+            const size_t size = value.asA<vector<int>>().size();
+            return "[" + std::to_string(size) + "]";
+        }
     }
-
-    auto it = CHANNELS_MAPPING.find(ch);
-    if (it == CHANNELS_MAPPING.end()) {
-      throw ExceptionShaderGenError("Invalid channel pattern '" + channels +
-                                    "'.");
-    }
-
-    if (srcMembers.empty()) {
-      membersSwizzled.push_back(srcName);
-    } else {
-      int channelIndex = srcType->getChannelIndex(ch);
-      if (channelIndex < 0 ||
-          channelIndex >= static_cast<int>(srcMembers.size())) {
-        throw ExceptionShaderGenError(
-            "Given channel index: '" + string(1, ch) +
-            "' in channels pattern is incorrect for type '" +
-            srcType->getName() + "'.");
-      }
-      membersSwizzled.push_back(srcName + srcMembers[channelIndex]);
-    }
-  }
-
-  return dstSyntax.getValue(membersSwizzled, false);
+    return string();
 }
 
-ValuePtr Syntax::getSwizzledValue(ValuePtr value, const TypeDesc *srcType,
-                                  const string &channels,
-                                  const TypeDesc *dstType) const {
-  const TypeSyntax &srcSyntax = getTypeSyntax(srcType);
-  const vector<string> &srcMembers = srcSyntax.getMembers();
+static bool isInvalidChar(char c)
+{
+    return !isalnum(c) && c != '_';
+}
 
-  StringStream ss;
-  string delimiter = ", ";
+void Syntax::makeValidName(string& name) const
+{
+    std::replace_if(name.begin(), name.end(), isInvalidChar, '_');
+    name = replaceSubstrings(name, _invalidTokens);
+    if (std::find(_reservedWords.begin(), _reservedWords.end(), name) != _reservedWords.end())
+    {
+        // We append "1" here because thats the prior behavior from makeIdentifier() below when
+        // the reservedWords were added to the identifiers list.
+        name = name+"1";
+    }
+}
 
-  for (size_t i = 0; i < channels.size(); ++i) {
-    if (i == channels.size() - 1) {
-      delimiter.clear();
+void Syntax::makeIdentifier(string& name, IdentifierMap& identifiers) const
+{
+    makeValidName(name);
+
+    auto it = identifiers.find(name);
+    if (it != identifiers.end())
+    {
+        // Name is not unique so append the counter and keep
+        // incrementing until a unique name is found.
+        string name2;
+        do
+        {
+            name2 = name + std::to_string(it->second++);
+        } while (identifiers.count(name2));
+
+        name = name2;
     }
 
-    const char ch = channels[i];
-    if (ch == '0' || ch == '1') {
-      ss << string(1, ch);
-      continue;
-    }
-
-    auto it = CHANNELS_MAPPING.find(ch);
-    if (it == CHANNELS_MAPPING.end()) {
-      throw ExceptionShaderGenError("Invalid channel pattern '" + channels +
-                                    "'.");
-    }
-
-    if (srcMembers.empty()) {
-      ss << value->getValueString();
-    } else {
-      int channelIndex = srcType->getChannelIndex(ch);
-      if (channelIndex < 0 ||
-          channelIndex >= static_cast<int>(srcMembers.size())) {
-        throw ExceptionShaderGenError(
-            "Given channel index: '" + string(1, ch) +
-            "' in channels pattern is incorrect for type '" +
-            srcType->getName() + "'.");
-      }
-      if (srcType == Type::FLOAT) {
-        float v = value->asA<float>();
-        ss << std::to_string(v);
-      } else if (srcType == Type::INTEGER) {
-        int v = value->asA<int>();
-        ss << std::to_string(v);
-      } else if (srcType == Type::BOOLEAN) {
-        bool v = value->asA<bool>();
-        ss << std::to_string(v);
-      } else if (srcType == Type::COLOR3) {
-        Color3 v = value->asA<Color3>();
-        ss << std::to_string(v[channelIndex]);
-      } else if (srcType == Type::COLOR4) {
-        Color4 v = value->asA<Color4>();
-        ss << std::to_string(v[channelIndex]);
-      } else if (srcType == Type::VECTOR2) {
-        Vector2 v = value->asA<Vector2>();
-        ss << std::to_string(v[channelIndex]);
-      } else if (srcType == Type::VECTOR3) {
-        Vector3 v = value->asA<Vector3>();
-        ss << std::to_string(v[channelIndex]);
-      } else if (srcType == Type::VECTOR4) {
-        Vector4 v = value->asA<Vector4>();
-        ss << std::to_string(v[channelIndex]);
-      }
-    }
-    ss << delimiter;
-  }
-
-  return Value::createValueFromStrings(ss.str(), dstType->getName());
+    // Save it among the known identifiers.
+    identifiers[name] = 1;
 }
 
-bool Syntax::typeSupported(const TypeDesc *) const { return true; }
-
-string Syntax::getArrayVariableSuffix(const TypeDesc *type,
-                                      const Value &value) const {
-  if (type->isArray()) {
-    if (value.isA<vector<float>>()) {
-      const size_t size = value.asA<vector<float>>().size();
-      return "[" + std::to_string(size) + "]";
-    } else if (value.isA<vector<int>>()) {
-      const size_t size = value.asA<vector<int>>().size();
-      return "[" + std::to_string(size) + "]";
-    }
-  }
-  return string();
+string Syntax::getVariableName(const string& name, TypeDesc /*type*/, IdentifierMap& identifiers) const
+{
+    // Default implementation just makes an identifier, but derived
+    // classes can override this for custom variable naming.
+    string variable = name;
+    makeIdentifier(variable, identifiers);
+    return variable;
 }
 
-static bool isInvalidChar(char c) { return !isalnum(c) && c != '_'; }
-
-void Syntax::makeValidName(string &name) const {
-  std::replace_if(name.begin(), name.end(), isInvalidChar, '_');
-  name = replaceSubstrings(name, _invalidTokens);
+bool Syntax::remapEnumeration(const string&, TypeDesc, const string&, std::pair<TypeDesc, ValuePtr>&) const
+{
+    return false;
 }
 
-void Syntax::makeIdentifier(string &name, IdentifierMap &identifiers) const {
-  makeValidName(name);
-
-  auto it = identifiers.find(name);
-  if (it != identifiers.end()) {
-    // Name is not unique so append the counter and keep
-    // incrementing until a unique name is found.
-    string name2;
-    do {
-      name2 = name + std::to_string(it->second++);
-    } while (identifiers.count(name2));
-
-    name = name2;
-  }
-
-  // Save it among the known identifiers.
-  identifiers[name] = 1;
-}
-
-string Syntax::getVariableName(const string &name, const TypeDesc * /*type*/,
-                               IdentifierMap &identifiers) const {
-  // Default implementation just makes an identifier, but derived
-  // classes can override this for custom variable naming.
-  string variable = name;
-  makeIdentifier(variable, identifiers);
-  return variable;
-}
-
-bool Syntax::remapEnumeration(const string &, const TypeDesc *, const string &,
-                              std::pair<const TypeDesc *, ValuePtr> &) const {
-  return false;
+StructTypeSyntaxPtr Syntax::createStructSyntax(const string& structTypeName, const string& defaultValue,
+                                               const string& uniformDefaultValue, const string& typeAlias,
+                                               const string& typeDefinition) const
+{
+    return std::make_shared<StructTypeSyntax>(
+        this,
+        structTypeName,
+        defaultValue,
+        uniformDefaultValue,
+        typeAlias,
+        typeDefinition);
 }
 
 const StringVec TypeSyntax::EMPTY_MEMBERS;
 
-TypeSyntax::TypeSyntax(const string &name, const string &defaultValue,
-                       const string &uniformDefaultValue,
-                       const string &typeAlias, const string &typeDefinition,
-                       const StringVec &members)
-    : _name(name), _defaultValue(defaultValue),
-      _uniformDefaultValue(uniformDefaultValue), _typeAlias(typeAlias),
-      _typeDefinition(typeDefinition), _members(members) {}
-
-string TypeSyntax::getValue(const ShaderPort *port, bool uniform) const {
-  if (!port || !port->getValue()) {
-    return getDefaultValue(uniform);
-  }
-  return getValue(*port->getValue(), uniform);
+TypeSyntax::TypeSyntax(const Syntax* parent, const string& name, const string& defaultValue, const string& uniformDefaultValue,
+                       const string& typeAlias, const string& typeDefinition, const StringVec& members) :
+    _parent(parent),
+    _name(name),
+    _defaultValue(defaultValue),
+    _uniformDefaultValue(uniformDefaultValue),
+    _typeAlias(typeAlias),
+    _typeDefinition(typeDefinition),
+    _members(members)
+{
 }
 
-ScalarTypeSyntax::ScalarTypeSyntax(const string &name,
-                                   const string &defaultValue,
-                                   const string &uniformDefaultValue,
-                                   const string &typeAlias,
-                                   const string &typeDefinition)
-    : TypeSyntax(name, defaultValue, uniformDefaultValue, typeAlias,
-                 typeDefinition, EMPTY_MEMBERS) {}
-
-string ScalarTypeSyntax::getValue(const Value &value, bool /*uniform*/) const {
-  return value.getValueString();
+string TypeSyntax::getValue(const ShaderPort* port, bool uniform) const
+{
+    if (!port || !port->getValue())
+    {
+        return getDefaultValue(uniform);
+    }
+    return getValue(*port->getValue(), uniform);
 }
 
-string ScalarTypeSyntax::getValue(const StringVec &values,
-                                  bool /*uniform*/) const {
-  if (values.empty()) {
-    throw ExceptionShaderGenError("No values given to construct a value");
-  }
-  // Write the value using a stream to maintain any float formatting set
-  // using Value::setFloatFormat() and Value::setFloatPrecision()
-  StringStream ss;
-  ss << values[0];
-  return ss.str();
+ScalarTypeSyntax::ScalarTypeSyntax(const Syntax* parent, const string& name, const string& defaultValue, const string& uniformDefaultValue,
+                                   const string& typeAlias, const string& typeDefinition) :
+    TypeSyntax(parent, name, defaultValue, uniformDefaultValue, typeAlias, typeDefinition, EMPTY_MEMBERS)
+{
 }
 
-StringTypeSyntax::StringTypeSyntax(const string &name,
-                                   const string &defaultValue,
-                                   const string &uniformDefaultValue,
-                                   const string &typeAlias,
-                                   const string &typeDefinition)
-    : ScalarTypeSyntax(name, defaultValue, uniformDefaultValue, typeAlias,
-                       typeDefinition) {}
-
-string StringTypeSyntax::getValue(const Value &value, bool /*uniform*/) const {
-  return "\"" + value.getValueString() + "\"";
+string ScalarTypeSyntax::getValue(const Value& value, bool /*uniform*/) const
+{
+    return value.getValueString();
 }
 
-AggregateTypeSyntax::AggregateTypeSyntax(const string &name,
-                                         const string &defaultValue,
-                                         const string &uniformDefaultValue,
-                                         const string &typeAlias,
-                                         const string &typeDefinition,
-                                         const StringVec &members)
-    : TypeSyntax(name, defaultValue, uniformDefaultValue, typeAlias,
-                 typeDefinition, members) {}
-
-string AggregateTypeSyntax::getValue(const Value &value,
-                                     bool /*uniform*/) const {
-  const string valueString = value.getValueString();
-  return valueString.empty() ? valueString
-                             : getName() + "(" + valueString + ")";
+StringTypeSyntax::StringTypeSyntax(const Syntax* parent, const string& name, const string& defaultValue, const string& uniformDefaultValue,
+                                   const string& typeAlias, const string& typeDefinition) :
+    ScalarTypeSyntax(parent, name, defaultValue, uniformDefaultValue, typeAlias, typeDefinition)
+{
 }
 
-string AggregateTypeSyntax::getValue(const StringVec &values,
-                                     bool /*uniform*/) const {
-  if (values.empty()) {
-    throw ExceptionShaderGenError("No values given to construct a value");
-  }
+string StringTypeSyntax::getValue(const Value& value, bool /*uniform*/) const
+{
+    return "\"" + value.getValueString() + "\"";
+}
 
-  // Write the value using a stream to maintain any float formatting set
-  // using Value::setFloatFormat() and Value::setFloatPrecision()
-  StringStream ss;
-  ss << getName() << "(" << values[0];
-  for (size_t i = 1; i < values.size(); ++i) {
-    ss << ", " << values[i];
-  }
-  ss << ")";
+AggregateTypeSyntax::AggregateTypeSyntax(const Syntax* parent, const string& name, const string& defaultValue, const string& uniformDefaultValue,
+                                         const string& typeAlias, const string& typeDefinition, const StringVec& members) :
+    TypeSyntax(parent, name, defaultValue, uniformDefaultValue, typeAlias, typeDefinition, members)
+{
+}
 
-  return ss.str();
+string AggregateTypeSyntax::getValue(const Value& value, bool /*uniform*/) const
+{
+    const string valueString = value.getValueString();
+    return valueString.empty() ? valueString : getName() + "(" + valueString + ")";
+}
+
+StructTypeSyntax::StructTypeSyntax(const Syntax* parent, const string& name, const string& defaultValue, const string& uniformDefaultValue,
+                                   const string& typeAlias, const string& typeDefinition, const StringVec& members) :
+    TypeSyntax(parent, name, defaultValue, uniformDefaultValue, typeAlias, typeDefinition, members)
+{
+}
+
+string StructTypeSyntax::getValue(const Value& value, bool /*uniform*/) const
+{
+    const AggregateValue& aggValue = static_cast<const AggregateValue&>(value);
+
+    string result = "{";
+
+    string separator = "";
+    for (const auto& memberValue : aggValue.getMembers())
+    {
+        result += separator;
+        separator = ";";
+
+        const string& memberTypeName = memberValue->getTypeString();
+        TypeDesc memberTypeDesc = _parent->getType(memberTypeName);
+
+        // Recursively use the syntax to generate the output, so we can support nested structs.
+        const string valueStr = _parent->getValue(memberTypeDesc, *memberValue, true);
+
+        result += valueStr;
+    }
+
+    result += "}";
+
+    return result;
 }
 
 MATERIALX_NAMESPACE_END

@@ -3,134 +3,118 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-#ifdef __APPLE__
-// only for apple platforms...
-
-#import <Foundation/Foundation.h>
-#include <MaterialX/MXRenderMslMetalState.h>
+#include <MaterialXRenderMsl/MetalState.h>
 #import <Metal/Metal.h>
 
-#include <MaterialX/MXRenderMslMetalFramebuffer.h>
+#include <MaterialXRenderMsl/MetalFramebuffer.h>
+
+MATERIALX_NAMESPACE_BEGIN
 
 std::unique_ptr<MetalState> MetalState::singleton = nullptr;
 
-MetalState::MetalState() {}
-
-void MetalState::initialize(id<MTLDevice> mtlDevice,
-                            id<MTLCommandQueue> mtlCmdQueue) {
-  device = mtlDevice;
-  cmdQueue = mtlCmdQueue;
-
-#if defined(MAC_OS_VERSION_11_0) || defined(IPHONE_OS_VERSION_14_0)
-  supportsTiledPipeline = [device supportsFamily:(MTLGPUFamilyApple4)];
-#else
-  supportsTiledPipeline = false;
-#endif
-
-  MTLDepthStencilDescriptor *depthStencilDesc =
-      [[MTLDepthStencilDescriptor alloc] init];
-  [depthStencilDesc setDepthWriteEnabled:(true)];
-  [depthStencilDesc setDepthCompareFunction:(MTLCompareFunctionLess)];
-  opaqueDepthStencilState =
-      [device newDepthStencilStateWithDescriptor:(depthStencilDesc)];
-
-  [depthStencilDesc setDepthWriteEnabled:(false)];
-  [depthStencilDesc setDepthCompareFunction:(MTLCompareFunctionLess)];
-  transparentDepthStencilState =
-      [device newDepthStencilStateWithDescriptor:(depthStencilDesc)];
-
-  [depthStencilDesc setDepthWriteEnabled:(true)];
-  [depthStencilDesc setDepthCompareFunction:(MTLCompareFunctionAlways)];
-  envMapDepthStencilState =
-      [device newDepthStencilStateWithDescriptor:(depthStencilDesc)];
-
-  initLinearToSRGBKernel();
+MetalState::MetalState()
+{
 }
 
-void MetalState::initLinearToSRGBKernel() {
-  NSError *error = nil;
-  MTLCompileOptions *options = [[MTLCompileOptions alloc] init];
-#if defined(MAC_OS_VERSION_11_0) || defined(IPHONE_OS_VERSION_14_0)
-  [options setLanguageVersion:(MTLLanguageVersion2_3)];
-#else
-  [options setLanguageVersion:(MTLLanguageVersion2_0)];
-#endif // defined(MAC_OS_VERSION_11_0) || defined(IPHONE_OS_VERSION_14_0)
-  [options setFastMathEnabled:(true)];
+void MetalState::initialize(id<MTLDevice> mtlDevice, id<MTLCommandQueue> mtlCmdQueue)
+{
+    device = mtlDevice;
+    cmdQueue = mtlCmdQueue;
 
-#if defined(MAC_OS_VERSION_11_0) || defined(IPHONE_OS_VERSION_14_0)
-  bool useTiledPipeline = supportsTiledPipeline;
-  if (useTiledPipeline) {
-    NSString *linearToSRGB_kernel = [NSString
-        stringWithCString:
-            ("#include <metal_stdlib>\n"
-             "#include <simd/simd.h>\n"
-             "\n"
-             "\n"
-             "using namespace metal;\n"
-             "\n"
-             "\n"
-             "struct RenderTarget {\n"
-             "    half4 colorTarget [[color(0)]];\n"
-             "};\n"
-             "\n"
-             "\n"
-             "\n"
-             "\n"
-             "half4 linearToSRGB(half4 color_linear)\n"
-             "{\n"
-             "  \n"
-             "    half4 color_srgb;\n"
-             "  \n"
-             "    for(int i = 0; i < 3; ++i)\n"
-             "        color_srgb[i] = (color_linear[i] < 0.0031308) ?\n"
-             "            (12.92 * color_linear[i])                 :\n"
-             "            (1.055 * pow(color_linear[i], 1.0h / 2.2h) - "
-             "0.055);\n"
-             "    color_srgb[3] = color_linear[3];\n"
-             "    return color_srgb;\n"
-             "}\n"
-             "\n"
-             "kernel void LinearToSRGB_kernel(\n"
-             "    imageblock<RenderTarget,imageblock_layout_implicit> "
-             "imageBlock,\n"
-             "    ushort2 tid [[ thread_position_in_threadgroup ]])\n"
-             "{\n"
-             " \n"
-             "    RenderTarget linearValue = imageBlock.read(tid);\n"
-             "    RenderTarget srgbValue;\n"
-             "    srgbValue.colorTarget = "
-             "linearToSRGB(linearValue.colorTarget);\n"
-             "    imageBlock.write(srgbValue, tid);\n"
-             "};\n")
-                 encoding:NSUTF8StringEncoding];
-    id<MTLLibrary> library = [device newLibraryWithSource:linearToSRGB_kernel
-                                                  options:options
-                                                    error:&error];
-    id<MTLFunction> function = [library
-        newFunctionWithName:([NSString
-                                stringWithCString:("LinearToSRGB_kernel")
-                                         encoding:NSUTF8StringEncoding])];
-
-    MTLTileRenderPipelineDescriptor *renderPipelineDescriptor =
-        [[MTLTileRenderPipelineDescriptor alloc] init];
-    [renderPipelineDescriptor setRasterSampleCount:(1)];
-    [[[renderPipelineDescriptor colorAttachments] objectAtIndexedSubscript:0]
-        setPixelFormat:MTLPixelFormatBGRA8Unorm];
-    [renderPipelineDescriptor setTileFunction:(function)];
-
-    linearToSRGB_pso = [device
-        newRenderPipelineStateWithTileDescriptor:(renderPipelineDescriptor)
-                                         options:0
-                                      reflection:nil
-                                           error:&error];
-  }
-#else
-  useTiledPipeline = false;
+#ifdef MAC_OS_VERSION_11_0
+    if (@available(macOS 11.0, ios 14.0, *))
+    {
+        supportsTiledPipeline = [device supportsFamily:MTLGPUFamilyApple4];
+    }
 #endif
-  if (!useTiledPipeline) {
-    NSString *linearToSRGB_kernel = [NSString
-        stringWithCString:
-            ("#include <metal_stdlib>                                       \n"
+
+    MTLDepthStencilDescriptor* depthStencilDesc = [MTLDepthStencilDescriptor new];
+    depthStencilDesc.depthWriteEnabled = true;
+    depthStencilDesc.depthCompareFunction = MTLCompareFunctionLess;
+    opaqueDepthStencilState = [device newDepthStencilStateWithDescriptor:depthStencilDesc];
+
+    depthStencilDesc.depthWriteEnabled = false;
+    depthStencilDesc.depthCompareFunction = MTLCompareFunctionLess;
+    transparentDepthStencilState = [device newDepthStencilStateWithDescriptor:depthStencilDesc];
+
+    depthStencilDesc.depthWriteEnabled = true;
+    depthStencilDesc.depthCompareFunction = MTLCompareFunctionAlways;
+    envMapDepthStencilState = [device newDepthStencilStateWithDescriptor:depthStencilDesc];
+
+    initLinearToSRGBKernel();
+}
+
+void MetalState::initLinearToSRGBKernel()
+{
+    NSError* error = nil;
+    MTLCompileOptions* options = [MTLCompileOptions new];
+#ifdef MAC_OS_VERSION_11_0
+    if (@available(macOS 11.0, ios 14.0, *))
+        options.languageVersion = MTLLanguageVersion2_3;
+    else
+#endif
+        options.languageVersion = MTLLanguageVersion2_0;
+    options.fastMathEnabled = true;
+
+#ifdef MAC_OS_VERSION_11_0
+    bool useTiledPipeline = supportsTiledPipeline;
+    if (useTiledPipeline)
+    {
+        if (@available(macOS 11.0, ios 14.0, *))
+        {
+            NSString* linearToSRGB_kernel =
+                @"#include <metal_stdlib>                                                         \n"
+                 "#include <simd/simd.h>                                                          \n"
+                 "                                                                                \n"
+                 "using namespace metal;                                                          \n"
+                 "                                                                                \n"
+                 "struct RenderTarget {                                                           \n"
+                 "    half4 colorTarget [[color(0)]];                                             \n"
+                 "};                                                                              \n"
+                 "                                                                                \n"
+                 "                                                                                \n"
+                 "                                                                                \n"
+                 "half4 linearToSRGB(half4 color_linear)                                          \n"
+                 "{                                                                               \n"
+                 "    half4 color_srgb;                                                           \n"
+                 "    for(int i = 0; i < 3; ++i)                                                  \n"
+                 "        color_srgb[i] = (color_linear[i] < 0.0031308) ?                         \n"
+                 "            (12.92 * color_linear[i])                 :                         \n"
+                 "            (1.055 * pow(color_linear[i], 1.0h / 2.4h) - 0.055);                \n"
+                 "    color_srgb[3] = color_linear[3];                                            \n"
+                 "    return color_srgb;                                                          \n"
+                 "}                                                                               \n"
+                 "                                                                                \n"
+                 "kernel void LinearToSRGB_kernel(                                                \n"
+                 "    imageblock<RenderTarget,imageblock_layout_implicit> imageBlock,             \n"
+                 "    ushort2 tid                 [[ thread_position_in_threadgroup ]])           \n"
+                 "{                                                                               \n"
+                 "    RenderTarget linearValue = imageBlock.read(tid);                            \n"
+                 "    RenderTarget srgbValue;                                                     \n"
+                 "    srgbValue.colorTarget = linearToSRGB(linearValue.colorTarget);              \n"
+                 "    imageBlock.write(srgbValue, tid);                                           \n"
+                 "}                                                                               \n";
+
+            id<MTLLibrary> library = [device newLibraryWithSource:linearToSRGB_kernel options:options error:&error];
+            id<MTLFunction> function = [library newFunctionWithName:@"LinearToSRGB_kernel"];
+
+            MTLTileRenderPipelineDescriptor* renderPipelineDescriptor = [MTLTileRenderPipelineDescriptor new];
+            [renderPipelineDescriptor setRasterSampleCount:1];
+            [[renderPipelineDescriptor colorAttachments][0] setPixelFormat:MTLPixelFormatRGBA16Float];
+            [renderPipelineDescriptor setTileFunction:function];
+            linearToSRGB_pso = [device newRenderPipelineStateWithTileDescriptor:renderPipelineDescriptor options:0 reflection:nil error:&error];
+        }
+        else
+        {
+            useTiledPipeline = false;
+        }
+    }
+
+    if (!useTiledPipeline)
+#endif
+    {
+        NSString* linearToSRGB_kernel =
+            @"#include <metal_stdlib>                                       \n"
              "#include <simd/simd.h>                                        \n"
              "                                                              \n"
              "using namespace metal;                                        \n"
@@ -160,7 +144,7 @@ void MetalState::initLinearToSRGBKernel() {
              "    for(int i = 0; i < 3; ++i)                                \n"
              "        color_srgb[i] = (color_linear[i] < 0.0031308) ?       \n"
              "          (12.92 * color_linear[i])                   :       \n"
-             "          (1.055 * pow(color_linear[i], 1.0h / 2.2h) - 0.055);\n"
+             "          (1.055 * pow(color_linear[i], 1.0h / 2.4h) - 0.055);\n"
              "    color_srgb[3] = color_linear[3];                          \n"
              "    return color_srgb;                                        \n"
              "}                                                             \n"
@@ -175,88 +159,85 @@ void MetalState::initLinearToSRGBKernel() {
              "        address::clamp_to_border,                             \n"
              "        filter::linear);                                      \n"
              "    return linearToSRGB(inputTex.sample(ss, fragCoord.xy));   \n"
-             "}                                                             \n")
-                 encoding:NSUTF8StringEncoding];
+             "}                                                             \n";
 
-    id<MTLLibrary> library = [device newLibraryWithSource:(linearToSRGB_kernel)
-                                                  options:options
-                                                    error:&error];
+        id<MTLLibrary> library = [device newLibraryWithSource:linearToSRGB_kernel options:options error:&error];
 
-    id<MTLFunction> vertexfunction = [library
-        newFunctionWithName:([NSString
-                                stringWithCString:("VertexMain")
-                                         encoding:NSUTF8StringEncoding])];
-    id<MTLFunction> Fragmentfunction = [library
-        newFunctionWithName:([NSString
-                                stringWithCString:("FragmentMain")
-                                         encoding:NSUTF8StringEncoding])];
+        id<MTLFunction> vertexfunction = [library newFunctionWithName:@"VertexMain"];
+        id<MTLFunction> Fragmentfunction = [library newFunctionWithName:@"FragmentMain"];
 
-    MTLRenderPipelineDescriptor *renderPipelineDesc =
-        [[MTLRenderPipelineDescriptor alloc] init];
-    [renderPipelineDesc setVertexFunction:(vertexfunction)];
-    [renderPipelineDesc setFragmentFunction:(Fragmentfunction)];
-    [[[renderPipelineDesc colorAttachments] objectAtIndexedSubscript:0]
-        setPixelFormat:(MTLPixelFormatBGRA8Unorm)];
-    [renderPipelineDesc
-        setDepthAttachmentPixelFormat:(MTLPixelFormatDepth32Float)];
-    linearToSRGB_pso =
-        [device newRenderPipelineStateWithDescriptor:(renderPipelineDesc)
-                                               error:&error];
-  }
+        MTLRenderPipelineDescriptor* renderPipelineDesc = [MTLRenderPipelineDescriptor new];
+        [renderPipelineDesc setVertexFunction:vertexfunction];
+        [renderPipelineDesc setFragmentFunction:Fragmentfunction];
+        [[renderPipelineDesc colorAttachments][0] setPixelFormat:MTLPixelFormatRGBA16Float];
+        [renderPipelineDesc setDepthAttachmentPixelFormat:MTLPixelFormatDepth32Float];
+        linearToSRGB_pso = [device newRenderPipelineStateWithDescriptor:renderPipelineDesc error:&error];
+    }
 }
 
-void MetalState::triggerProgrammaticCapture() {
-  MTLCaptureManager *captureManager = [MTLCaptureManager sharedCaptureManager];
-  MTLCaptureDescriptor *captureDescriptor = [[MTLCaptureDescriptor alloc] init];
+void MetalState::triggerProgrammaticCapture()
+{
+    MTLCaptureManager* captureManager = [MTLCaptureManager sharedCaptureManager];
+    MTLCaptureDescriptor* captureDescriptor = [MTLCaptureDescriptor new];
 
-  [captureDescriptor setCaptureObject:(device)];
+    [captureDescriptor setCaptureObject:device];
 
-  NSError *error = nil;
-  if (![captureManager startCaptureWithDescriptor:captureDescriptor
-                                            error:&error]) {
-#if WITH_APPLE_NSLOG
-    NSLog(@"Failed to start capture, error %@", error);
-#endif /* WITH_APPLE_NSLOG */
-  }
+    NSError* error = nil;
+    if (![captureManager startCaptureWithDescriptor:captureDescriptor error:&error])
+    {
+        NSLog(@"Failed to start capture, error %@", error);
+    }
 }
 
-void MetalState::stopProgrammaticCapture() {
-  MTLCaptureManager *captureManager = [MTLCaptureManager sharedCaptureManager];
-  [captureManager stopCapture];
+void MetalState::stopProgrammaticCapture()
+{
+    MTLCaptureManager* captureManager = [MTLCaptureManager sharedCaptureManager];
+    [captureManager stopCapture];
 }
 
-void MetalState::beginCommandBuffer() {
-  cmdBuffer = [cmdQueue commandBuffer];
-  inFlightCommandBuffers++;
+void MetalState::beginCommandBuffer()
+{
+    cmdBuffer = [cmdQueue commandBuffer];
+    inFlightCommandBuffers++;
 }
 
-void MetalState::beginEncoder(MTLRenderPassDescriptor *renderpassDesc) {
-  renderCmdEncoder =
-      [cmdBuffer renderCommandEncoderWithDescriptor:renderpassDesc];
+void MetalState::beginEncoder(MTLRenderPassDescriptor* renderpassDesc)
+{
+    renderCmdEncoder = [cmdBuffer
+        renderCommandEncoderWithDescriptor:renderpassDesc];
 }
 
-void MetalState::endEncoder() { [renderCmdEncoder endEncoding]; }
-
-void MetalState::endCommandBuffer() {
-  endEncoder();
-  [cmdBuffer addCompletedHandler:([&](id<MTLCommandBuffer> buffer) -> void {
-               inFlightCommandBuffers--;
-               inFlightCV.notify_one();
-             })];
-  [cmdBuffer commit];
-  [cmdBuffer waitUntilCompleted];
+void MetalState::endEncoder()
+{
+    [renderCmdEncoder endEncoding];
 }
 
-void MetalState::waitForComplition() {
-  std::unique_lock<std::mutex> lock(inFlightMutex);
-  while (inFlightCommandBuffers != 0) {
-    inFlightCV.wait(lock,
-                    [this] { return inFlightCommandBuffers.load() == 0; });
-  }
+void MetalState::endCommandBuffer()
+{
+    endEncoder();
+    [cmdBuffer addCompletedHandler:^(id<MTLCommandBuffer> _Nonnull) {
+      inFlightCommandBuffers--;
+      inFlightCV.notify_one();
+    }];
+    [cmdBuffer commit];
+    [cmdBuffer waitUntilCompleted];
 }
 
-MaterialX::MetalFramebufferPtr MetalState::currentFramebuffer() {
-  return framebufferStack.top();
+void MetalState::waitForCompletion()
+{
+    std::unique_lock<std::mutex> lock(inFlightMutex);
+    while (inFlightCommandBuffers != 0)
+    {
+        inFlightCV.wait(lock, [this]
+        {
+            return inFlightCommandBuffers.load() == 0;
+        });
+    }
 }
 
-#endif // __APPLE__
+MaterialX::MetalFramebufferPtr MetalState::currentFramebuffer()
+{
+    return framebufferStack.top();
+}
+
+MATERIALX_NAMESPACE_END

@@ -257,7 +257,9 @@ mx::ImagePtr MetalRenderPipeline::getShadowMap(int shadowMapSize) {
       if (captureShadowGeneration)
         MTL_STOP_CAPTURE;
 
+#if !__has_feature(objc_arc)
       [renderpassDesc release];
+#endif // !__has_feature(objc_arc)
     }
   }
 
@@ -485,7 +487,9 @@ void MetalRenderPipeline::renderFrame(void *color_texture, int shadowMapSize,
   if (captureFrame)
     MTL_STOP_CAPTURE;
 
+#if !__has_feature(objc_arc)
   [renderpassDesc release];
+#endif // !__has_feature(objc_arc)
 }
 
 void MetalRenderPipeline::bakeTextures() {

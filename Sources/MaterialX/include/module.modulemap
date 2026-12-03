@@ -1,0 +1,4 @@
+module MaterialX {
+  umbrella header "MaterialX/MaterialX.h"
+  export *
+}

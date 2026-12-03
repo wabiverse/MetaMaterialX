@@ -1,22 +1,6 @@
-//
-// Copyright Contributors to the MaterialX Project
-// SPDX-License-Identifier: Apache-2.0
-//
+#ifndef MATERIALX_FORWARD_MATERIALXRENDERGLSL_GLUTIL_H
+#define MATERIALX_FORWARD_MATERIALXRENDERGLSL_GLUTIL_H
 
-#ifndef MATERIALX_GLUTIL_H
-#define MATERIALX_GLUTIL_H
-
-/// @file
-/// OpenGL utilities
-
-#include <MaterialX/MXRenderGlslExport.h>
-
-#include <MaterialX/MXCoreLibrary.h>
-
-MATERIALX_NAMESPACE_BEGIN
-
-MX_RENDERGLSL_API void checkGlErrors(const string &context);
-
-MATERIALX_NAMESPACE_END
+#include <MaterialXRenderGlsl/GLUtil.h>
 
 #endif

@@ -1,0 +1,6 @@
+#ifndef MATERIALX_FORWARD_MATERIALXGENHW_EXPORT_H
+#define MATERIALX_FORWARD_MATERIALXGENHW_EXPORT_H
+
+#include <MaterialXGenHw/Export.h>
+
+#endif

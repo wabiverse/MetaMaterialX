@@ -3,15 +3,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-#include <MaterialX/MXGenGlslEsslSyntax.h>
+#include <MaterialXGenGlsl/EsslSyntax.h>
 
-#include <MaterialX/MXGenShader.h>
-#include <MaterialX/MXGenShaderGenerator.h>
+#include <MaterialXGenShader/Shader.h>
+#include <MaterialXGenShader/ShaderGenerator.h>
 
 #include <memory>
 
 MATERIALX_NAMESPACE_BEGIN
 
-EsslSyntax::EsslSyntax() {}
+EsslSyntax::EsslSyntax(TypeSystemPtr typeSystem) : GlslSyntax(typeSystem)
+{
+}
 
 MATERIALX_NAMESPACE_END

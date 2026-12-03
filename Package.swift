@@ -35,8 +35,8 @@ let package = Package(
     ),
   ],
   dependencies: [
-    .package(url: "https://github.com/the-swift-collective/imgui", from: "1.92.0"),
-    .package(url: "https://github.com/wabiverse/MetaOpenImageIO.git", from: "1.0.1"),
+    .package(url: "https://github.com/the-swift-collective/imgui", from: "1.92.2"),
+    .package(url: "https://github.com/wabiverse/MetaOpenImageIO.git", from: "1.1.0"),
     .package(url: "https://github.com/wabiverse/MetaOpenImageIO_Util.git", from: "1.0.1"),
     .package(url: "https://github.com/wabiverse/MetaMicrosoftSTL.git", from: "1.0.0"),
   ],
@@ -77,6 +77,8 @@ let package = Package(
       publicHeadersPath: "include",
       cxxSettings: [
         .define("GL_SILENCE_DEPRECATION", to: "1"),
+        // the image loader that reads through openimageio, which this package links
+        .define("MATERIALX_BUILD_OIIO", to: "1"),
         .define("_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", .when(platforms: [.windows])),
         .define("_ALLOW_KEYWORD_MACROS", to: "1", .when(platforms: [.windows])),
         .define("static_assert(_conditional, ...)", to: "", .when(platforms: [.windows])),

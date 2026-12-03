@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-#include <MaterialX/MXCoreVariant.h>
+#include <MaterialXCore/Variant.h>
 
 MATERIALX_NAMESPACE_BEGIN
 

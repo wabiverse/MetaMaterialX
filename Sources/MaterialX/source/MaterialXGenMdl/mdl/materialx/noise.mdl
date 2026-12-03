@@ -46,11 +46,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 mdl 1.6;
 
-using core import *;
-import swizzle::*;
+import ::anno::*;
 import ::math::*;
 import ::state::*;
-import ::anno::*;
+
+import .::core::*;
 
 float mx_bilerp_float(float v0, float v1, float v2, float v3, float s, float t)
 {
@@ -81,7 +81,7 @@ float3 mx_trilerp_float3(float3 v0, float3 v1, float3 v2, float3 v3, float3 v4, 
 
 // 2 and 3 dimensional gradient functions - perform a dot product against a
 // randomly chosen vector. Note that the gradient vector is not normalized, but
-// this only affects the overal "scale" of the result, so we simply account for
+// this only affects the overall "scale" of the result, so we simply account for
 // the scale by multiplying in the corresponding "perlin" function.
 float mx_gradient_float(int mxp_hash, float mxp_x, float mxp_y)
 {
@@ -209,23 +209,6 @@ int mx_hash_int(int x, int y, int z, int xx)
     return mx_bjfinal(a, b, c);
 }
 
-int mx_hash_int(int x, int y, int z, int xx, int yy)
-{
-    int len = 5;
-    int a, b, c;
-    a = b = c = int(0xdeadbeef) + (len << 2) + 13;
-    a += x;
-    b += y;
-    c += z;
-    int3 abc = mx_bjmix(a, b, c);
-    a = abc.x;
-    b = abc.y;
-    c = abc.z;
-    a += xx;
-    b += yy;
-    return mx_bjfinal(a, b, c);
-}
-
 int3 mx_hash_int3(int mxp_x, int mxp_y)
 {
     int h = mx_hash_int(mxp_x, mxp_y);
@@ -251,7 +234,7 @@ int3 mx_hash_int3(int mxp_x, int mxp_y, int mxp_z)
 }
 
 export float mx_perlin_noise_float(
-  float2 mxp_p = swizzle::xy( ::state::texture_coordinate(0)))
+  float2 mxp_p = core::mx_swizzle_xy( ::state::texture_coordinate(0)))
 [[
     anno::noinline()
 ]]
@@ -274,7 +257,7 @@ export float mx_perlin_noise_float(
 }
 
 export float3 mx_perlin_noise_float3(
-  float2 mxp_p = swizzle::xy( ::state::texture_coordinate(0)))
+  float2 mxp_p = core::mx_swizzle_xy( ::state::texture_coordinate(0)))
 [[
     anno::noinline()
 ]]
@@ -368,7 +351,7 @@ export float mx_cell_noise_float(float mxp_p)
 }
 
 export float mx_cell_noise_float(
-  float2 mxp_p = swizzle::xy( ::state::texture_coordinate(0)))
+  float2 mxp_p = core::mx_swizzle_xy( ::state::texture_coordinate(0)))
 [[
     anno::noinline() 
 ]]
@@ -416,7 +399,7 @@ export float3 mx_cell_noise_float3(float mxp_p)
 }
 
 export float3 mx_cell_noise_float3(
-    float2 mxp_p = swizzle::xy( ::state::texture_coordinate(0)))
+    float2 mxp_p = core::mx_swizzle_xy( ::state::texture_coordinate(0)))
 [[
     anno::noinline() 
 ]]
@@ -433,37 +416,52 @@ export float3 mx_cell_noise_float3(
 export float3 mx_cell_noise_float3(
     float3 mxp_p = state::transform_point(state::coordinate_internal, state::coordinate_object, state::position()))
 [[
-    anno::noinline() 
+    anno::noinline()
 ]]
 {
     int ix = math::floor(mxp_p.x);
     int iy = math::floor(mxp_p.y);
     int iz = math::floor(mxp_p.z);
+    int a, b, c;
+    a = b = c = int(0xdeadbeef) + (4 << 2) + 13;
+    a += ix;
+    b += iy;
+    c += iz;
+    int3 abc = mx_bjmix(a, b, c);
+    a = abc.x; b = abc.y; c = abc.z;
     return float3(
-        mx_bits_to_01(mx_hash_int(ix, iy, iz, 0)),
-        mx_bits_to_01(mx_hash_int(ix, iy, iz, 1)),
-        mx_bits_to_01(mx_hash_int(ix, iy, iz, 2))
+        mx_bits_to_01(mx_bjfinal(a,     b, c)),
+        mx_bits_to_01(mx_bjfinal(a + 1, b, c)),
+        mx_bits_to_01(mx_bjfinal(a + 2, b, c))
     );
 }
 
 export float3 mx_cell_noise_float3(float4 mxp_p)
 [[
-    anno::noinline() 
+    anno::noinline()
 ]]
 {
     int ix = math::floor(mxp_p.x);
     int iy = math::floor(mxp_p.y);
     int iz = math::floor(mxp_p.z);
     int iw = math::floor(mxp_p.w);
+    int a, b, c;
+    a = b = c = int(0xdeadbeef) + (5 << 2) + 13;
+    a += ix;
+    b += iy;
+    c += iz;
+    int3 abc = mx_bjmix(a, b, c);
+    a = abc.x; b = abc.y; c = abc.z;
+    a += iw;
     return float3(
-        mx_bits_to_01(mx_hash_int(ix, iy, iz, iw, 0)),
-        mx_bits_to_01(mx_hash_int(ix, iy, iz, iw, 1)),
-        mx_bits_to_01(mx_hash_int(ix, iy, iz, iw, 2))
+        mx_bits_to_01(mx_bjfinal(a, b,     c)),
+        mx_bits_to_01(mx_bjfinal(a, b + 1, c)),
+        mx_bits_to_01(mx_bjfinal(a, b + 2, c))
     );
 }
 
-export float mx_fractal_noise_float(
-  float3 mxp_p = state::transform_point(state::coordinate_internal, state::coordinate_object, state::position()),
+export float mx_fractal2d_noise_float(
+  float2 mxp_p = core::mx_swizzle_xy( ::state::texture_coordinate(0)),
   int mxp_octaves = 3, 
   float mxp_lacunarity = 2.0, 
   float mxp_diminish= 0.5)
@@ -482,7 +480,75 @@ export float mx_fractal_noise_float(
     return result;
 }
 
-export float3 mx_fractal_noise_float3(
+export float3 mx_fractal2d_noise_float3(
+  float2 mxp_p = core::mx_swizzle_xy( ::state::texture_coordinate(0)),
+  int mxp_octaves = 3,
+  float mxp_lacunarity = 2.0,
+  float mxp_diminish= 0.5)
+[[
+    anno::noinline()
+]]
+{
+    float3 result = float3(0.0);
+    float amplitude = 1.0;
+    for (int i = 0;  i < mxp_octaves; ++i)
+    {
+        result += amplitude * mx_perlin_noise_float3(mxp_p);
+        amplitude *= mxp_diminish;
+        mxp_p *= mxp_lacunarity;
+    }
+    return result;
+}
+
+export float2 mx_fractal2d_noise_float2(
+  float2 mxp_p = core::mx_swizzle_xy( ::state::texture_coordinate(0)),
+  int mxp_octaves = 3,
+  float mxp_lacunarity = 2.0,
+  float mxp_diminish= 0.5)
+[[
+    anno::noinline()
+]]
+{
+    return float2(mx_fractal2d_noise_float(mxp_p, mxp_octaves, mxp_lacunarity, mxp_diminish),
+                  mx_fractal2d_noise_float(mxp_p+float2(19, 193), mxp_octaves, mxp_lacunarity, mxp_diminish));
+}
+
+export float4 mx_fractal2d_noise_float4(
+  float2 mxp_p = core::mx_swizzle_xy( ::state::texture_coordinate(0)),
+  int mxp_octaves = 3,
+  float mxp_lacunarity = 2.0,
+  float mxp_diminish= 0.5)
+[[
+    anno::noinline()
+]]
+{
+
+    float3 c = mx_fractal2d_noise_float3(mxp_p, mxp_octaves, mxp_lacunarity, mxp_diminish);
+    float a = mx_fractal2d_noise_float(mxp_p+float2(19, 193), mxp_octaves, mxp_lacunarity, mxp_diminish);
+    return float4(c.x, c.y, c.z, a);
+}
+
+export float mx_fractal3d_noise_float(
+  float3 mxp_p = state::transform_point(state::coordinate_internal, state::coordinate_object, state::position()),
+  int mxp_octaves = 3,
+  float mxp_lacunarity = 2.0,
+  float mxp_diminish= 0.5)
+[[
+    anno::noinline()
+]]
+{
+    float result = 0.0;
+    float amplitude = 1.0;
+    for (int i = 0;  i < mxp_octaves; ++i)
+    {
+        result += amplitude * mx_perlin_noise_float(mxp_p);
+        amplitude *= mxp_diminish;
+        mxp_p *= mxp_lacunarity;
+    }
+    return result;
+}
+
+export float3 mx_fractal3d_noise_float3(
   float3 mxp_p = state::transform_point(state::coordinate_internal, state::coordinate_object, state::position()),
   int mxp_octaves = 3,
   float mxp_lacunarity = 2.0,
@@ -502,7 +568,7 @@ export float3 mx_fractal_noise_float3(
     return result;
 }
 
-export float2 mx_fractal_noise_float2(
+export float2 mx_fractal3d_noise_float2(
   float3 mxp_p = state::transform_point(state::coordinate_internal, state::coordinate_object, state::position()),
   int mxp_octaves = 3,
   float mxp_lacunarity = 2.0,
@@ -511,11 +577,11 @@ export float2 mx_fractal_noise_float2(
     anno::noinline()
 ]]
 {
-    return float2(mx_fractal_noise_float(mxp_p, mxp_octaves, mxp_lacunarity, mxp_diminish),
-                  mx_fractal_noise_float(mxp_p+float3(19, 193, 17), mxp_octaves, mxp_lacunarity, mxp_diminish));
+    return float2(mx_fractal3d_noise_float(mxp_p, mxp_octaves, mxp_lacunarity, mxp_diminish),
+                  mx_fractal3d_noise_float(mxp_p+float3(19, 193, 17), mxp_octaves, mxp_lacunarity, mxp_diminish));
 }
 
-export float4 mx_fractal_noise_float4(
+export float4 mx_fractal3d_noise_float4(
   float3 mxp_p = state::transform_point(state::coordinate_internal, state::coordinate_object, state::position()),
   int mxp_octaves = 3,
   float mxp_lacunarity = 2.0,
@@ -525,8 +591,8 @@ export float4 mx_fractal_noise_float4(
 ]]
 {
 
-    float3 c = mx_fractal_noise_float3(mxp_p, mxp_octaves, mxp_lacunarity, mxp_diminish);
-    float a = mx_fractal_noise_float(mxp_p+float3(19, 193, 17), mxp_octaves, mxp_lacunarity, mxp_diminish);
+    float3 c = mx_fractal3d_noise_float3(mxp_p, mxp_octaves, mxp_lacunarity, mxp_diminish);
+    float a = mx_fractal3d_noise_float(mxp_p+float3(19, 193, 17), mxp_octaves, mxp_lacunarity, mxp_diminish);
     return float4(c.x, c.y, c.z, a);
 }
 
@@ -545,7 +611,7 @@ float mx_worley_distance2(float2 p, int x, int y, int xoff, int yoff, float jitt
         return math::abs(diff.x) + math::abs(diff.y); // Manhattan distance
     if (metric == 3)
         return math::max(math::abs(diff.x), math::abs(diff.y)); // Chebyshev distance
-    // Either Euclidian or Distance^2
+    // Either Euclidean or Distance^2
     return math::dot(diff, diff);
 }
 
@@ -563,7 +629,7 @@ float mx_worley_distance3(float3 p, int x, int y, int z, int xoff, int yoff, int
         return math::abs(diff.x) + math::abs(diff.y) + math::abs(diff.z); // Manhattan distance
     if (metric == 3)
         return math::max(math::max(math::abs(diff.x), math::abs(diff.y)), math::abs(diff.z)); // Chebyshev distance
-    // Either Euclidian or Distance^2
+    // Either Euclidean or Distance^2
     return math::dot(diff, diff);
 }
 

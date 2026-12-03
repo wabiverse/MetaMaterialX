@@ -3,133 +3,167 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-#include <MaterialX/MXGenMdlSourceCodeNodeMdl.h>
+#include <MaterialXGenMdl/Nodes/SourceCodeNodeMdl.h>
+#include <MaterialXGenMdl/MdlSyntax.h>
+#include <MaterialXGenMdl/MdlShaderGenerator.h>
 
-#include <MaterialX/MXGenShaderGenContext.h>
-#include <MaterialX/MXGenShaderGenerator.h>
-#include <MaterialX/MXGenShaderNode.h>
-#include <MaterialX/MXGenShaderStage.h>
-#include <MaterialX/MXGenShaderUtil.h>
+#include <MaterialXGenShader/Exception.h>
+#include <MaterialXGenShader/GenContext.h>
+#include <MaterialXGenShader/ShaderNode.h>
+#include <MaterialXGenShader/ShaderStage.h>
+#include <MaterialXGenShader/Util.h>
+
+#include <MaterialXFormat/Util.h>
+
+#include <numeric>
 
 MATERIALX_NAMESPACE_BEGIN
 
-ShaderNodeImplPtr SourceCodeNodeMdl::create() {
-  return std::make_shared<SourceCodeNodeMdl>();
+ShaderNodeImplPtr SourceCodeNodeMdl::create()
+{
+    return std::make_shared<SourceCodeNodeMdl>();
 }
 
-void SourceCodeNodeMdl::initialize(const InterfaceElement &element,
-                                   GenContext &context) {
-  SourceCodeNode::initialize(element, context);
-
-  const Implementation &impl = static_cast<const Implementation &>(element);
-  NodeDefPtr nodeDef = impl.getNodeDef();
-  if (!nodeDef) {
-    throw ExceptionShaderGenError(
-        "Can't find nodedef for implementation element " + element.getName());
-  }
-
-  _returnStruct = EMPTY_STRING;
-  if (nodeDef->getOutputCount() > 1) {
-    if (_functionName.empty()) {
-      size_t pos = _functionSource.find_first_of('(');
-      string functionName = _functionSource.substr(0, pos);
-      _returnStruct = functionName + "__result";
-    } else {
-      _returnStruct = _functionName + "__result";
-    }
-  }
+void SourceCodeNodeMdl::resolveSourceCode(const InterfaceElement& /*element*/, GenContext& /*context*/)
+{
+    // Initialize without fetching the source code from file.
+    // The resolution of MDL modules is done by the MDL compiler when loading the generated source code.
+    // All references MDL modules must be accessible via MDL search paths set up by the consuming application.
 }
 
-void SourceCodeNodeMdl::emitFunctionDefinition(const ShaderNode &, GenContext &,
-                                               ShaderStage &) const {}
+void SourceCodeNodeMdl::initialize(const InterfaceElement& element, GenContext& context)
+{
+    SourceCodeNode::initialize(element, context);
+    const MdlSyntax& syntax = static_cast<const MdlSyntax&>(context.getShaderGenerator().getSyntax());
 
-void SourceCodeNodeMdl::emitFunctionCall(const ShaderNode &node,
-                                         GenContext &context,
-                                         ShaderStage &stage) const {
-  DEFINE_SHADER_STAGE(stage, Stage::PIXEL) {
-    const ShaderGenerator &shadergen = context.getShaderGenerator();
-    if (_inlined) {
-      // An inline function call
-
-      static const string prefix("{{");
-      static const string postfix("}}");
-
-      size_t pos = 0;
-      size_t i = _functionSource.find_first_of(prefix);
-      StringVec code;
-      while (i != string::npos) {
-        code.push_back(_functionSource.substr(pos, i - pos));
-        size_t j = _functionSource.find_first_of(postfix, i + 2);
-        if (j == string::npos) {
-          throw ExceptionShaderGenError(
-              "Malformed inline expression in implementation for node " +
-              node.getName());
-        }
-
-        const string variable = _functionSource.substr(i + 2, j - i - 2);
-        const ShaderInput *input = node.getInput(variable);
-        if (!input) {
-          throw ExceptionShaderGenError("Could not find an input named '" +
-                                        variable + "' on node '" +
-                                        node.getName() + "'");
-        }
-
-        code.push_back(shadergen.getUpstreamResult(input, context));
-
-        pos = j + 2;
-        i = _functionSource.find_first_of(prefix, pos);
-      }
-      code.push_back(_functionSource.substr(pos));
-
-      if (!_returnStruct.empty()) {
-        // Emit the struct multioutput.
-        const string resultVariableName = node.getName() + "_result";
-        shadergen.emitLineBegin(stage);
-        shadergen.emitString(_returnStruct + " " + resultVariableName + " = ",
-                             stage);
-      } else {
-        // Emit the single output.
-        shadergen.emitLineBegin(stage);
-        shadergen.emitOutput(node.getOutput(0), true, false, context, stage);
-        shadergen.emitString(" = ", stage);
-      }
-
-      for (const string &c : code) {
-        shadergen.emitString(c, stage);
-      }
-      shadergen.emitLineEnd(stage);
-    } else {
-      // An ordinary source code function call
-
-      if (!_returnStruct.empty()) {
-        // Emit the struct multioutput.
-        const string resultVariableName = node.getName() + "_result";
-        shadergen.emitLineBegin(stage);
-        shadergen.emitString(_returnStruct + " " + resultVariableName + " = ",
-                             stage);
-      } else {
-        // Emit the single output.
-        shadergen.emitLineBegin(stage);
-        shadergen.emitOutput(node.getOutput(0), true, false, context, stage);
-        shadergen.emitString(" = ", stage);
-      }
-
-      // Emit function name.
-      shadergen.emitString(_functionName + "(", stage);
-
-      // Emit all inputs on the node.
-      string delim = "";
-      for (ShaderInput *input : node.getInputs()) {
-        shadergen.emitString(delim, stage);
-        shadergen.emitInput(input, context, stage);
-        delim = ", ";
-      }
-
-      // End function call
-      shadergen.emitString(")", stage);
-      shadergen.emitLineEnd(stage);
+    const Implementation& impl = static_cast<const Implementation&>(element);
+    NodeDefPtr nodeDef = impl.getNodeDef();
+    if (!nodeDef)
+    {
+        throw ExceptionShaderGenError("Can't find nodedef for implementation element " + element.getName());
     }
-  }
+
+    _returnStruct = EMPTY_STRING;
+    if (nodeDef->getOutputCount() > 1)
+    {
+        if (_functionName.empty())
+        {
+            size_t pos = _functionSource.find_first_of('(');
+            string functionName = _functionSource.substr(0, pos);
+
+            const ShaderGenerator& shadergen = context.getShaderGenerator();
+            const MdlShaderGenerator& shadergenMdl = static_cast<const MdlShaderGenerator&>(shadergen);
+            const string versionSuffix = shadergenMdl.getMdlVersionFilenameSuffix(context);
+            functionName = syntax.replaceSourceCodeMarkers(getName(), functionName, [&versionSuffix, syntax](const string& marker)
+            {
+                return marker == syntax.getMdlVersionSuffixMarker() ? versionSuffix : EMPTY_STRING;
+            });
+            _returnStruct = functionName + "__result";
+        }
+        else
+        {
+            _returnStruct = _functionName + "__result";
+        }
+    }
+}
+
+void SourceCodeNodeMdl::emitFunctionDefinition(const ShaderNode&, GenContext&, ShaderStage&) const
+{
+}
+
+void SourceCodeNodeMdl::emitFunctionCall(const ShaderNode& node, GenContext& context, ShaderStage& stage) const
+{
+    DEFINE_SHADER_STAGE(stage, Stage::PIXEL)
+    {
+        const ShaderGenerator& shadergen = context.getShaderGenerator();
+        const MdlShaderGenerator& shadergenMdl = static_cast<const MdlShaderGenerator&>(shadergen);
+
+        if (nodeOutputIsClosure(node))
+        {
+            // Emit calls for any closure dependencies upstream from this node.
+            shadergen.emitDependentFunctionCalls(node, context, stage, ShaderNode::Classification::CLOSURE);
+        }
+
+        if (_inlined)
+        {
+            const MdlSyntax& syntax = static_cast<const MdlSyntax&>(shadergenMdl.getSyntax());
+            const string versionSuffix = shadergenMdl.getMdlVersionFilenameSuffix(context);
+            string code = syntax.replaceSourceCodeMarkers(node.getName(), _functionSource,
+                                                             [&shadergenMdl, &context, &node, &versionSuffix, syntax](const string& marker)
+            {
+                // Special handling for the version suffix of MDL source code modules.
+                if (marker == syntax.getMdlVersionSuffixMarker())
+                {
+                    return versionSuffix;
+                }
+                // Insert inputs based on parameter names.
+                else
+                {
+                    const ShaderInput* input = node.getInput(marker);
+                    if (!input)
+                    {
+                        throw ExceptionShaderGenError("Could not find an input named '" + marker +
+                                                      "' on node '" + node.getName() + "'");
+                    }
+
+                    return shadergenMdl.getUpstreamResult(input, context);
+                }
+            });
+
+            if (!_returnStruct.empty())
+            {
+                // Emit the struct multioutput.
+                const string resultVariableName = node.getName() + "_result";
+                shadergen.emitLineBegin(stage);
+                shadergen.emitString("auto " + resultVariableName + " = ", stage);
+            }
+            else
+            {
+                // Emit the single output.
+                shadergen.emitLineBegin(stage);
+                shadergen.emitOutput(node.getOutput(0), true, false, context, stage);
+                shadergen.emitString(" = ", stage);
+            }
+
+            shadergen.emitString(code, stage);
+            shadergen.emitLineEnd(stage);
+        }
+        else
+        {
+            // An ordinary source code function call
+
+            if (!_returnStruct.empty())
+            {
+                // Emit the struct multioutput.
+                const string resultVariableName = node.getName() + "_result";
+                shadergen.emitLineBegin(stage);
+                shadergen.emitString("auto " + resultVariableName + " = ", stage);
+            }
+            else
+            {
+                // Emit the single output.
+                shadergen.emitLineBegin(stage);
+                shadergen.emitOutput(node.getOutput(0), true, false, context, stage);
+                shadergen.emitString(" = ", stage);
+            }
+
+            // Emit function name.
+            shadergen.emitString(_functionName + "(", stage);
+
+            // Emit all inputs on the node.
+            string delim = "";
+            for (ShaderInput* input : node.getInputs())
+            {
+                shadergen.emitString(delim, stage);
+                shadergen.emitInput(input, context, stage);
+                delim = ", ";
+            }
+
+            // End function call
+            shadergen.emitString(")", stage);
+            shadergen.emitLineEnd(stage);
+        }
+    }
 }
 
 MATERIALX_NAMESPACE_END

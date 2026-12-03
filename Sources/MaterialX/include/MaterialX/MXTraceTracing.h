@@ -1,0 +1,6 @@
+#ifndef MATERIALX_FORWARD_MATERIALXTRACE_TRACING_H
+#define MATERIALX_FORWARD_MATERIALXTRACE_TRACING_H
+
+#include <MaterialXTrace/Tracing.h>
+
+#endif

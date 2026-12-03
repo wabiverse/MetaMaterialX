@@ -1,0 +1,6 @@
+#ifndef MATERIALX_FORWARD_MATERIALXTRACE_EXPORT_H
+#define MATERIALX_FORWARD_MATERIALXTRACE_EXPORT_H
+
+#include <MaterialXTrace/Export.h>
+
+#endif
