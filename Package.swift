@@ -1,6 +1,13 @@
 // swift-tools-version: 5.10
 import PackageDescription
 
+// a library that exports nothing can not be a dll, so windows links it into whatever uses it
+#if os(Windows)
+  let libraryType: Product.Library.LibraryType? = nil
+#else
+  let libraryType: Product.Library.LibraryType? = .dynamic
+#endif
+
 var materialxExclude = [
   "source/JsMaterialX",
   "source/MaterialXView",
@@ -26,20 +33,20 @@ let package = Package(
   products: [
     .library(
       name: "MaterialX",
-      type: .dynamic,
+      type: libraryType,
       targets: ["MaterialX"]
     ),
     .library(
       name: "MXResources",
-      type: .dynamic,
+      type: libraryType,
       targets: ["MXResources"]
     ),
   ],
   dependencies: [
-    .package(url: "https://github.com/the-swift-collective/imgui", from: "1.92.2"),
-    .package(url: "https://github.com/wabiverse/MetaOpenImageIO.git", from: "1.1.0"),
-    .package(url: "https://github.com/wabiverse/MetaOpenImageIO_Util.git", from: "1.0.1"),
-    .package(url: "https://github.com/wabiverse/MetaMicrosoftSTL.git", from: "1.0.0"),
+    .package(url: "https://github.com/the-swift-collective/imgui", from: "1.92.3"),
+    .package(url: "https://github.com/wabiverse/MetaOpenImageIO.git", from: "1.1.1"),
+    .package(url: "https://github.com/wabiverse/MetaOpenImageIO_Util.git", from: "1.0.2"),
+    .package(url: "https://github.com/wabiverse/MetaMicrosoftSTL.git", from: "1.0.1"),
   ],
   targets: [
     .target(
@@ -83,6 +90,11 @@ let package = Package(
         .define("_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", .when(platforms: [.windows])),
         .define("_ALLOW_KEYWORD_MACROS", to: "1", .when(platforms: [.windows])),
         .define("static_assert(_conditional, ...)", to: "", .when(platforms: [.windows])),
+      ],
+      linkerSettings: [
+        .linkedLibrary("gdi32", .when(platforms: [.windows])),
+        .linkedLibrary("opengl32", .when(platforms: [.windows])),
+        .linkedLibrary("user32", .when(platforms: [.windows])),
       ]
     ),
   ],
