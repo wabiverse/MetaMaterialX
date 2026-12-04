@@ -11,6 +11,8 @@ import PackageDescription
 var materialxExclude = [
   "source/JsMaterialX",
   "source/MaterialXView",
+  // a command line tool with a main of its own
+  "source/MaterialXGenOsl/LibsToOso.cpp",
 ]
 // apple's sources guard themselves too, this manifest only knows the machine building it
 #if !os(macOS) && !os(visionOS) && !os(iOS) && !os(tvOS) && !os(watchOS)

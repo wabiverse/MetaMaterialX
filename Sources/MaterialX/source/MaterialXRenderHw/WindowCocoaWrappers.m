@@ -13,6 +13,7 @@
 
 #include <TargetConditionals.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #import <MaterialXRenderHw/WindowCocoaWrappers.h>
 

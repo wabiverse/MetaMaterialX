@@ -1,4 +1,4 @@
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 
 /*
 

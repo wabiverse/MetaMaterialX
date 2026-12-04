@@ -45,11 +45,45 @@ APPLE_ONLY = ("MXGenMsl", "MXRenderMsl", "MXRenderGlslGLCocoaWrappers", "MXRende
 
 # libraries only some platforms can compile, a mac also builds this package for android so the manifest
 # cannot exclude them, android has no metal and none of the x11 or desktop opengl the others draw with
+# and ios has no desktop opengl either
 GUARDS = {
   "MaterialXRenderMsl": "defined(__APPLE__)",
-  "MaterialXRenderGlsl": "!defined(__ANDROID__)",
+  "MaterialXRenderGlsl": "!defined(__ANDROID__) && !TARGET_OS_IPHONE",
   "MaterialXRenderHw": "!defined(__ANDROID__)",
 }
+
+
+# the osl renderer starts programs of its own, which an ios app can not do
+RUN_COMMAND = """#include <cstdlib>
+#include <fstream>
+
+#if defined(__APPLE__)
+    #include <TargetConditionals.h>
+#endif
+
+MATERIALX_NAMESPACE_BEGIN
+
+namespace
+{
+
+// an app can only start other programs on a desktop, anywhere else the render reports an error
+int runCommand([[maybe_unused]] const string& command)
+{
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    return -1;
+#else
+    return std::system(command.c_str());
+#endif
+}
+
+} // anonymous namespace
+"""
+
+
+def run_command(text):
+  """sends the calls to system through one function that reports an error on ios"""
+  text = text.replace("std::system(command.c_str())", "runCommand(command)")
+  return text.replace("#include <fstream>\n\nMATERIALX_NAMESPACE_BEGIN\n", RUN_COMMAND, 1)
 
 
 def guard(text, condition):
@@ -203,6 +237,11 @@ def main():
     for name in files:
       path = os.path.relpath(os.path.join(folder, name), overlay)
       shutil.copy2(os.path.join(overlay, path), os.path.join(source_root, path))
+
+  renderer = os.path.join(source_root, "MaterialXRenderOsl", "OslRenderer.cpp")
+  text = open(renderer).read()
+  with open(renderer, "w") as f:
+    f.write(run_command(text))
 
   for library, condition in GUARDS.items():
     for folder, _, files in os.walk(os.path.join(source_root, library)):

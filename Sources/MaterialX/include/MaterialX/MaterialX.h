@@ -131,34 +131,34 @@
 #include <MaterialXRender/CgltfLoader.h>
 #include <MaterialXRender/Export.h>
 #include <MaterialXRender/GeometryHandler.h>
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/Export.h>
 #endif
 #if defined(__APPLE__)
 #include <MaterialXRenderGlsl/GLCocoaWrappers.h>
 #endif
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/GLContext.h>
 #endif
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/GLFramebuffer.h>
 #endif
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/GLTextureHandler.h>
 #endif
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/GLUtil.h>
 #endif
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/GlslMaterial.h>
 #endif
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/GlslProgram.h>
 #endif
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/GlslRenderer.h>
 #endif
-#if !defined(__ANDROID__)
+#if !defined(__ANDROID__) && !TARGET_OS_IPHONE
 #include <MaterialXRenderGlsl/TextureBaker.h>
 #endif
 #include <MaterialXRender/Harmonics.h>

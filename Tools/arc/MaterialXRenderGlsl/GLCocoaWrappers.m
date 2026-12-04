@@ -11,6 +11,7 @@
 
 #include <TargetConditionals.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #import <MaterialXRenderGlsl/GLCocoaWrappers.h>
 

@@ -10,9 +10,29 @@
 #include <MaterialXFormat/File.h>
 #include <MaterialXFormat/Util.h>
 
+#include <cstdlib>
 #include <fstream>
 
+#if defined(__APPLE__)
+    #include <TargetConditionals.h>
+#endif
+
 MATERIALX_NAMESPACE_BEGIN
+
+namespace
+{
+
+// an app can only start other programs on a desktop, anywhere else the render reports an error
+int runCommand([[maybe_unused]] const string& command)
+{
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    return -1;
+#else
+    return std::system(command.c_str());
+#endif
+}
+
+} // anonymous namespace
 
 string OslRenderer::OSL_CLOSURE_COLOR_STRING("closure color");
 
@@ -176,7 +196,7 @@ void OslRenderer::renderOSL(const FilePath& dirPath, const string& shaderName, c
     int returnValue = 0;
     for (int i = 0; i < 5; i++)
     {
-        returnValue = std::system(command.c_str());
+        returnValue = runCommand(command);
         if (!returnValue)
         {
             break;
@@ -306,7 +326,7 @@ void OslRenderer::renderOSLNetwork(const FilePath& dirPath, const string& shader
     int returnValue = 0;
     for (int i = 0; i < 5; i++)
     {
-        returnValue = std::system(command.c_str());
+        returnValue = runCommand(command);
         if (!returnValue)
         {
             break;
@@ -370,7 +390,7 @@ void OslRenderer::shadeOSL(const FilePath& dirPath, const string& shaderName, co
     command += " -g 256 256";
     command += " > " + errorFile + redirectString;
 
-    int returnValue = std::system(command.c_str());
+    int returnValue = runCommand(command);
 
     // There is no "silent" or "quiet" mode for testshade so we must parse the lines
     // to check if there were any error lines which are not the success line.
@@ -441,7 +461,7 @@ void OslRenderer::compileOSL(const FilePath& oslFilePath)
     }
     command += oslFilePath.asString() + " -o " + osoFilePath.asString() + " > " + errorFile + redirectString;
 
-    int returnValue = std::system(command.c_str());
+    int returnValue = runCommand(command);
 
     std::ifstream errorStream(errorFile);
     string result;
